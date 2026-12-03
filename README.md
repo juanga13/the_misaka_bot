@@ -13,6 +13,7 @@
     - ```/todo```: print list, add, check or remove.
     - ```/birthday```: print list, add, remove. WIP
         - *future* notify when is someones birthday, maybe also change the groups name, etc.
+    - ```/lol```: League of Legends. ```/lol mh [alias]``` lists the last 20 matches; tap one for both teams' scoreboard. Aliases are bot-wide and unique: ```/lol add pepe Pepito 123#las```, ```/lol change```, ```/lol del```, ```/lol list```. Stored in `lol-aliases.json` next to `data.json`.
 
 ## Future features
 - ```/anime```
@@ -34,6 +35,7 @@ The bot now supports two environments: development and production.
 - `WEEBS_GROUP_ID`: private id (not used currently)
 - `MAJOR_VERSION`: differentiate major version, as its important i decided to place it here just because
 - `NODE_ENV`: environment identifier (development/production)
+- `RIOT_API_KEY`: Riot Games personal API key for `/lol` (developer.riotgames.com). Read at startup, so restart the bot after changing it.
 
 #### Setup Instructions
 

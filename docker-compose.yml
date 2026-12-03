@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     environment:
       - TOKEN=${TOKEN}
+      - RIOT_API_KEY=${RIOT_API_KEY}
       - NODE_ENV=production
       - DATA_PATH=/data/data.json
       # Daily birthday check runs at 09:00 in this timezone

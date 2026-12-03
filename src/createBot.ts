@@ -10,6 +10,7 @@ import { setupSeasonCommand } from './commands/setupSeasonCommand';
 import { setupBirthdayCommand } from './commands/setupBirthdayCommand';
 import { setupMbtiCommand } from './commands/setupMbtiCommand';
 import { setupBirthdayChecker } from './utils/setupBirthdayChecker';
+import { setupLolCommand } from './commands/setupLolCommand';
 
 /**
  * Builds the bot with every command registered.
@@ -27,6 +28,7 @@ export const createBot = (): Telegraf<Context> => {
   bot.command('ping', (ctx) => ctx.reply('pong'));
 
   setupMbtiCommand(bot);
+  setupLolCommand(bot);
   setupBirthdayCommand(bot);
   setupNhentaiCommand(bot);
   setupSeasonCommand(bot);

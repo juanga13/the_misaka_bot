@@ -13,6 +13,7 @@ export const setupHelpCommand  = (bot: Telegraf<Context>) => {
       { command: "/todo", description: "Todos list, show all actions with '/todo help'." },
       { command: "/birthday", description: "List of birthdays, show more actions with '/birthday help'." },
       { command: "/mbti", description: "Mbti menu, show more commands with '/mbti help'." },
+      { command: "/lol", description: "LoL match history and player aliases, see '/lol help'." },
     ];
 
     const helpText =

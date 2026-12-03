@@ -1,5 +1,5 @@
 {
   "watch": ["src"],
-  "ignore": ["db.json", "data.json"],
+  "ignore": ["db.json", "data.json", "lol-aliases.json"],
   "ext": "ts,js,json"
 }
