@@ -93,7 +93,11 @@ export async function _sendMessage(
   } catch (error) {
     console.error('❌ Error sending message:', error);
     if ('reply' in ctxOrChat && typeof ctxOrChat.reply === 'function') {
-      await ctxOrChat.reply('⚠️ Failed to send message.');
+      // The fallback can fail for the same reason (blocked, kicked, network), and a
+      // throw here would escape un-awaited callers and crash the process.
+      await ctxOrChat.reply('⚠️ Failed to send message.').catch((fallbackErr) => {
+        console.error('❌ Fallback reply also failed:', fallbackErr);
+      });
     }
   }
 }

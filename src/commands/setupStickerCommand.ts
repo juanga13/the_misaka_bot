@@ -44,13 +44,13 @@ const stickers: Sticker[] = [
 ];
 
 export const setupStickerCommand = (bot: Telegraf<Context>) => {
-  bot.command('sticker', (ctx) => {
+  bot.command('sticker', async (ctx) => {
     const args = ctx.message?.text?.split(' ') ?? [];
     const secondArg = args[1];
 
     if (secondArg) {
       if (secondArg === 'list') {
-        _sendMessage(
+        await _sendMessage(
           ctx,
           MESSAGE_TYPES.text,
           `List of stickers:\n${stickers.map((s) => `- ${s.name}`).join('\n')}`
@@ -58,19 +58,19 @@ export const setupStickerCommand = (bot: Telegraf<Context>) => {
       } else {
         const foundSticker = stickers.find((s) => s.name === secondArg);
         if (!foundSticker) {
-          _sendMessage(
+          await _sendMessage(
             ctx,
             MESSAGE_TYPES.text,
             `Reaction not found, enter '/sticker list' for all sticker reactions.`
           );
         } else {
-          _sendMessage(ctx, MESSAGE_TYPES.sticker, foundSticker.id);
+          await _sendMessage(ctx, MESSAGE_TYPES.sticker, foundSticker.id);
         }
       }
     } else {
       // Random sticker
       const randomIndex = Math.floor(Math.random() * stickers.length);
-      _sendMessage(ctx, MESSAGE_TYPES.sticker, stickers[randomIndex].id);
+      await _sendMessage(ctx, MESSAGE_TYPES.sticker, stickers[randomIndex].id);
     }
   });
 };
