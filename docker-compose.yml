@@ -1,6 +1,9 @@
 services:
   misakabot:
     build: https://github.com/juanga13/the_misaka_bot.git#main
+    # Rebuild from GitHub on every "Compose Up"; without this, compose reuses the
+    # image it built the first time and new pushes to main never show up.
+    pull_policy: build
     container_name: misakabot
     restart: unless-stopped
     environment:
