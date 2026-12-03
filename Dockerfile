@@ -14,6 +14,8 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
+# fonts for the /lol scoreboard picture
+COPY assets ./assets
 # data.json lives here; mount a host folder to keep it across rebuilds
 ENV DATA_PATH=/data/data.json
 VOLUME /data

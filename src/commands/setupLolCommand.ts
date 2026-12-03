@@ -21,16 +21,16 @@ import {
   RiotApiError,
 } from '../utils/riotApi';
 import { championName, ensureChampionNames } from '../utils/championNames';
+import { renderScoreboard } from '../utils/scoreboardImage';
 
 const MATCH_COUNT = 20;
-// Callback data (max 64 bytes): "lol:m:<matchId>:<participant index>" and "lol:b" (back to list).
+// Callback data (max 64 bytes): "lol:m:<matchId>:<participant index>".
 const CALLBACK_MATCH = 'lol:m:';
-const CALLBACK_BACK = 'lol:b';
 const ALIAS_PATTERN = /^[a-z0-9_.-]{1,32}$/;
 
 const HELP_TEXT = `'/lol' options:
 
-- /lol mh [alias] → last ${MATCH_COUNT} matches; tap a number for the full scoreboard
+- /lol mh [alias] → last ${MATCH_COUNT} matches; tap a number for the scoreboard picture
 - /lol add [alias] [Name#TAG] → save an alias
 - /lol change [alias] [Name#TAG] → point an alias at another player
 - /lol del [alias] → delete an alias
@@ -102,25 +102,13 @@ const leagueOfGraphsUrl = (matchId: string) => {
   return region && gameId ? `https://www.leagueofgraphs.com/match/${region}/${gameId}` : undefined;
 };
 
-/**
- * What a match-list message shows, so "Back" can redraw it after the message was turned
- * into a scoreboard. Kept in memory only: after a restart, old lists can't go back.
- */
+/** Whose matches a list shows. */
 interface ListState {
   puuid: string;
   gameName: string;
   tagLine: string;
   matchIds: string[];
 }
-const LIST_STATE_LIMIT = 200;
-const listStates = new Map<string, ListState>();
-const listKey = (chatId: number, messageId: number) => `${chatId}:${messageId}`;
-const rememberList = (key: string, state: ListState) => {
-  listStates.set(key, state);
-  if (listStates.size > LIST_STATE_LIMIT) {
-    listStates.delete(listStates.keys().next().value as string);
-  }
-};
 
 const escapeHtml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -203,8 +191,7 @@ const sendMatchHistory = async (ctx: Context, target: string) => {
       matchIds,
     };
     const { text, keyboard } = await renderMatchList(state);
-    const sent = await ctx.replyWithHTML(text, keyboard);
-    rememberList(listKey(sent.chat.id, sent.message_id), state);
+    await ctx.replyWithHTML(text, keyboard);
   } catch (err) {
     await _sendMessage(ctx, MESSAGE_TYPES.text, describeError(err));
   }
@@ -250,6 +237,8 @@ const DIVIDER = '┄'.repeat(32);
 const fit = (s: string, width: number) =>
   s.length > width ? `${s.slice(0, width - 1)}…` : s.padEnd(width);
 
+// Text scoreboard: only used if the image can't be drawn.
+
 /**
  * One team, two monospace lines per player so it fits a phone screen:
  *   ⚔️ jakemun        Dr. Mundo
@@ -292,17 +281,10 @@ const formatMatchDetail = (match: MatchSummary, highlight?: MatchParticipant) =>
   return `${header}${you}\n\n${teams}`;
 };
 
-const matchDetailKeyboard = (matchId: string, canGoBack: boolean) => {
-  const row = [];
-  if (canGoBack) row.push(Markup.button.callback('◀ Back to list', CALLBACK_BACK));
+const linkKeyboard = (matchId: string) => {
   const url = leagueOfGraphsUrl(matchId);
-  if (url) row.push(Markup.button.url('League of Graphs ↗', url));
-  return Markup.inlineKeyboard([row]);
+  return url ? Markup.inlineKeyboard([[Markup.button.url('League of Graphs ↗', url)]]) : undefined;
 };
-
-/** Telegram refuses edits that change nothing (e.g. a double tap); that is not an error. */
-const isNotModified = (err: unknown) =>
-  err instanceof Error && err.message.includes('message is not modified');
 
 export const setupLolCommand = (bot: Telegraf<Context>) => {
   bot.command('lol', async (ctx) => {
@@ -398,37 +380,44 @@ export const setupLolCommand = (bot: Telegraf<Context>) => {
     }
   });
 
-  // Tapping a number turns the list message into that match's scoreboard.
-  bot.action(new RegExp(`^${CALLBACK_MATCH}([A-Za-z0-9]+_\\d+):(-?\\d+)$`), async (ctx) => {
+  // Tapping a number sends that match's scoreboard as a picture, as a reply to the list.
+  // (Telegram can't turn a text message into a photo, so the list stays as it is.)
+  // Pattern must match the callback data built with CALLBACK_MATCH in renderMatchList.
+  bot.action(/^lol:m:([A-Za-z0-9]+_\d+):(-?\d+)$/, async (ctx) => {
     const [, matchId, indexText] = ctx.match;
     await ctx.answerCbQuery('Loading match...').catch(() => undefined);
+    const listMessageId = ctx.callbackQuery.message?.message_id;
+    const replyTo = listMessageId ? { reply_parameters: { message_id: listMessageId } } : {};
     try {
-      await ensureChampionNames();
+      await ctx.sendChatAction('upload_photo').catch(() => undefined);
       const match = await getMatch(matchId);
       const highlight = match.participants[Number(indexText)];
-      const message = ctx.callbackQuery.message;
-      const canGoBack = !!message && listStates.has(listKey(message.chat.id, message.message_id));
-      await ctx.editMessageText(formatMatchDetail(match, highlight), {
-        parse_mode: 'HTML',
-        ...matchDetailKeyboard(matchId, canGoBack),
-      });
-    } catch (err) {
-      if (!isNotModified(err)) await ctx.reply(describeError(err));
-    }
-  });
+      const queue = QUEUES[match.queueId] ?? `Queue ${match.queueId}`;
 
-  bot.action(CALLBACK_BACK, async (ctx) => {
-    const message = ctx.callbackQuery.message;
-    const state = message && listStates.get(listKey(message.chat.id, message.message_id));
-    if (!state) {
-      return ctx.answerCbQuery('This list is too old, run /lol mh again.').catch(() => undefined);
-    }
-    await ctx.answerCbQuery().catch(() => undefined);
-    try {
-      const { text, keyboard } = await renderMatchList(state);
-      await ctx.editMessageText(text, { parse_mode: 'HTML', ...keyboard });
+      let image: Buffer | undefined;
+      try {
+        image = await renderScoreboard(match, queue, highlight);
+      } catch (err) {
+        console.error('[lol] could not draw scoreboard, sending text instead:', err);
+      }
+
+      if (image) {
+        const caption =
+          `<b>${escapeHtml(queue)}</b> · ${formatDate(match.startTime)}` +
+          (highlight ? ` · ${escapeHtml(highlight.name)}` : '');
+        await ctx.replyWithPhoto(
+          { source: image },
+          { caption, parse_mode: 'HTML', ...replyTo, ...linkKeyboard(matchId) }
+        );
+      } else {
+        await ensureChampionNames();
+        await ctx.replyWithHTML(formatMatchDetail(match, highlight), {
+          ...replyTo,
+          ...linkKeyboard(matchId),
+        });
+      }
     } catch (err) {
-      if (!isNotModified(err)) await ctx.reply(describeError(err));
+      await ctx.reply(describeError(err));
     }
   });
 };
