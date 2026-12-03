@@ -7,6 +7,7 @@ import { setupMiscCommands } from './commands/setupMiscCommands';
 import { setupStickerCommand } from './commands/setupStickerCommand';
 import { setupNhentaiCommand } from './commands/setupNhentaiCommand';
 import { setupSeasonCommand } from './commands/setupSeasonCommand';
+import { setupImageCommand } from './commands/setupImageCommand';
 import { setupBirthdayCommand } from './commands/setupBirthdayCommand';
 import { setupMbtiCommand } from './commands/setupMbtiCommand';
 import { setupBirthdayChecker } from './utils/setupBirthdayChecker';
@@ -32,6 +33,7 @@ export const createBot = (): Telegraf<Context> => {
   setupBirthdayCommand(bot);
   setupNhentaiCommand(bot);
   setupSeasonCommand(bot);
+  setupImageCommand(bot);
   setupStickerCommand(bot);
   setupMiscCommands(bot);
   setupBirthdayChecker(bot);

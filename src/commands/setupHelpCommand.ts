@@ -7,7 +7,7 @@ export const setupHelpCommand  = (bot: Telegraf<Context>) => {
       { command: "/help", description: "this fukin message." },
       { command: "/season", description: "this seasonal's animes." },
       { command: "/lefo", description: "LEFO." },
-      // { command: "/image", description: "random image." },
+      { command: "/image", description: "random image." },
       { command: "/sticker [reaction]", description: "random sticker unless reaction is given. See '/sticker list' for every sticker." },
       { command: "/nhentai", description: "yyyyep." },
       { command: "/todo", description: "Todos list, show all actions with '/todo help'." },
